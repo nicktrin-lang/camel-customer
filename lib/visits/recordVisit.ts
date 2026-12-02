@@ -64,7 +64,14 @@ export async function recordVisit(req: Request, site: VisitSite, hosts: string[]
   const country = (req.headers.get("x-vercel-ip-country") || "").toUpperCase().slice(0, 2) || null;
   const mobile = req.headers.get("sec-ch-ua-mobile") === "?1" || MOBILE_UA.test(ua);
 
-  const { error } = await createServiceRoleSupabaseClient().from("site_visits")
+  // One view per person, page and moment: a page that mounts twice, or a quick reload, is
+  // counted once.
+  const db = createServiceRoleSupabaseClient();
+  const { data: recent } = await db.from("site_visits").select("id").eq("site", site).eq("visitor", visitor)
+    .eq("path", path).gte("created_at", new Date(Date.now() - 10_000).toISOString()).limit(1);
+  if (recent?.length) return "duplicate";
+
+  const { error } = await db.from("site_visits")
     .insert({ site, visitor, path, locale, country, mobile, signed_in: signedIn, referrer });
   if (error) { console.error("site_visits insert:", error.message); return "db"; }
   return null;
