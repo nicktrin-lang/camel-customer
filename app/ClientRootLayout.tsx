@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { usePathname } from "next/navigation";
 import CurrencySelector from "@/app/components/CurrencySelector";
 import CookieBanner from "@/app/components/CookieBanner";
+import VisitBeacon from "@/app/components/VisitBeacon";
 import Footer from "@/app/components/Footer";
 import GoogleAnalyticsPageView from "@/app/components/GoogleAnalytics";
 import ChatWidget from "@/app/components/ChatWidget";
@@ -245,6 +246,7 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       {!isComingSoonPage && <Footer />}
       {!isComingSoonPage && <CookieBanner />}
+      <VisitBeacon />
 
       {isCustomerLoggedIn && !isComingSoonPage && (
         <ChatWidget key={locale} getToken={getToken} apiPath="/api/chat" locale={locale as "en" | "es" | "fr" | "it" | "pt" | "de"} />

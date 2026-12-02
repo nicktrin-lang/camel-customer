@@ -156,6 +156,7 @@ export default function PrivacyPage() {
               We use cookies for essential site functionality and, with your consent, for analytics.
               See our <a href="/cookies" className="text-[#ff7a00] hover:underline">Cookie Policy</a> for full details.
             </p>
+            <p className="mt-3 text-base font-semibold">We also count visits ourselves without cookies: nothing is stored on your device and we don&apos;t keep your IP address. The Cookie Policy explains what we record.</p>
           </div>
 
           <div>

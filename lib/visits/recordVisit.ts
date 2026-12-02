@@ -1,0 +1,71 @@
+import { createHmac } from "crypto";
+import { createRouteHandlerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
+
+// First-party, cookieless page-view counting (SITE_VISITS_SCHEMA.sql), behind POST /api/visit.
+// KEEP IDENTICAL in camel-portal and camel-customer (only SITE and HOSTS differ).
+//
+// Nothing is stored on the visitor's device. `visitor` is an HMAC of (Madrid date, IP,
+// user-agent), so one person's views group within a day but can't be linked across days
+// or turned back into an IP. No IP, user id or user-agent is stored.
+
+export type VisitSite = "customer" | "portal";
+
+const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|whatsapp|telegram|python|curl|wget|axios|node-fetch|undici|go-http|java\/|okhttp|scrapy|phantom|selenium|puppeteer|playwright|monitor|uptime|vercel/i;
+const MOBILE_UA = /mobi|android|iphone|ipad|ipod/i;
+const LOCALES = new Set(["en", "es", "fr", "it", "pt", "de"]);
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+const madridDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+
+/** "/bookings/9f1c…/edit?x=1" → "/bookings/[id]/edit". No query strings, ids or long numbers. */
+export function cleanPath(raw: unknown) {
+  const p = String(raw || "/").split(/[?#]/)[0].replace(UUID, "[id]").replace(/\/\d{4,}(?=\/|$)/g, "/[id]");
+  return (p.startsWith("/") ? p : `/${p}`).slice(0, 200);
+}
+
+/** Records one page view. Returns why it was skipped, or null when stored. */
+export async function recordVisit(req: Request, site: VisitSite, hosts: string[]): Promise<string | null> {
+  const host = (req.headers.get("host") || "").toLowerCase();
+  if (!hosts.includes(host) && process.env.VISITS_ANY_HOST !== "1") return "host";
+
+  const ua = req.headers.get("user-agent") || "";
+  if (!ua || BOT_UA.test(ua)) return "bot";
+
+  const body = await req.text().then((t) => { try { return JSON.parse(t); } catch { return null; } });
+  if (!body || typeof body.path !== "string") return "body";
+  const path = cleanPath(body.path);
+  if (site === "portal" && path.startsWith("/admin")) return "admin";
+
+  // Signed in, and not one of Camel's own admin or test accounts.
+  let signedIn = false;
+  try {
+    const { data } = await (await createRouteHandlerSupabaseClient()).auth.getUser();
+    const user = data?.user;
+    if (user) {
+      signedIn = true;
+      if (/nicktrin\+/i.test(user.email || "")) return "own";
+      const db = createServiceRoleSupabaseClient();
+      const { data: admin } = await db.from("admin_users").select("id").or(`id.eq.${user.id},email.eq.${(user.email || "").toLowerCase()}`).limit(1);
+      if (admin?.length) return "own";
+    }
+  } catch { /* no session */ }
+
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
+  const secret = process.env.VISIT_HASH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const visitor = createHmac("sha256", secret).update(`${madridDay()}|${ip}|${ua}`).digest("hex").slice(0, 32);
+
+  let referrer: string | null = null;
+  try {
+    const r = new URL(String(body.referrer || ""));
+    if (!/(^|\.)camel-global\.com$/i.test(r.hostname)) referrer = r.hostname.replace(/^www\./, "").slice(0, 100);
+  } catch { /* none */ }
+
+  const locale = LOCALES.has(String(body.locale)) ? String(body.locale) : null;
+  const country = (req.headers.get("x-vercel-ip-country") || "").toUpperCase().slice(0, 2) || null;
+  const mobile = req.headers.get("sec-ch-ua-mobile") === "?1" || MOBILE_UA.test(ua);
+
+  const { error } = await createServiceRoleSupabaseClient().from("site_visits")
+    .insert({ site, visitor, path, locale, country, mobile, signed_in: signedIn, referrer });
+  if (error) { console.error("site_visits insert:", error.message); return "db"; }
+  return null;
+}
