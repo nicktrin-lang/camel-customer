@@ -155,6 +155,7 @@ or any code comment as current.
 | `app/api/payments/create-intent/route.ts` | PaymentIntent creation — plain charge to the platform balance, no corridor fork, idempotency `charge_${bid_id}`. **Most sensitive file in the repo** |
 | `app/api/webhooks/stripe/route.ts` | `payment_intent.succeeded` → inserts `partner_bookings` + `payments` (ledger FIRST, rollback on failure) at `payout_status='held'`, captures the card fee into `stripe_fee_total`/`stripe_fee_breakdown`, THEN confirms the request. Sends receipt + GA4 purchase event |
 | `lib/portal/cancelBooking.ts` | Platform-balance refunds, >48h vs <48h split, writes `payout_status` to **both** `partner_bookings` and `payments` |
+| `app/api/visit/route.ts` + `lib/visits/recordVisit.ts` + `app/components/VisitBeacon.tsx` | Cookieless first-party visit counter writing `site_visits` (schema `SITE_VISITS_SCHEMA.sql` in camel-portal). Same three files in camel-portal — **keep `recordVisit.ts` identical** apart from the site and hosts. No cookie, no IP stored. Feeds the portal's daily numbers email |
 | `app/api/test-booking/requests/route.ts` | Creates request, runs geo+fleet match, writes `request_partner_matches`, emails live in-radius partners (`Promise.allSettled`, non-blocking) |
 | `app/api/test-booking/requests/[id]/route.ts` | GET booking detail — ownership enforced |
 | `app/api/test-booking/bookings/[id]/completion-statement/route.ts` | Completion statement generation |
