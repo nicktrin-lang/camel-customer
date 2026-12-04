@@ -27,6 +27,10 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 👥 Visitor counter = single source of unique visitors (4 Dec 2026, PR pending, both repos)
+Pages only (the IndexNow key file 404s were bots); new signed `GET /api/pulse/v1/visitors` for Pulse.
+Details in the portal handover.
+
 ## ⚠️ main now needs ONE APPROVING REVIEW (both repos)
 A repository ruleset (`pull_request`, 1 approval) blocks merging without a review. Claude
 cannot approve its own PRs and must not use `--admin`: open the PR, then Nick merges.

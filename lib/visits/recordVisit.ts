@@ -1,5 +1,6 @@
 import { createHmac } from "crypto";
 import { createRouteHandlerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
+import { isPagePath } from "@/lib/visits/visitorCounts";
 
 // First-party, cookieless page-view counting (SITE_VISITS_SCHEMA.sql), behind POST /api/visit.
 // KEEP IDENTICAL in camel-portal and camel-customer (only SITE and HOSTS differ).
@@ -34,6 +35,9 @@ export async function recordVisit(req: Request, site: VisitSite, hosts: string[]
   const body = await req.text().then((t) => { try { return JSON.parse(t); } catch { return null; } });
   if (!body || typeof body.path !== "string") return "body";
   const path = cleanPath(body.path);
+  // Only HTML pages count (key files, robots.txt, sitemaps and API calls never do), and a
+  // 404 page says so in the body (VisitBeacon `markNotFound`).
+  if (!isPagePath(path) || body.notFound) return "not-page";
   if (site === "portal" && path.startsWith("/admin")) return "admin";
 
   // Signed in, and not one of Camel's own admin or test accounts.
