@@ -80,6 +80,8 @@ export function summariseVisits(siteHost: string, rows: VisitRow[], from: string
     counting_started: VISITS_STARTED,
     // `visitor` is a per-day hash, so the same person on two days can't be linked: over a range,
     // distinct (day, visitor) pairs is the closest honest figure and equals the sum of the days.
+    // Contract v1.1: false tells Pulse range.unique_visitors is the days added up.
+    unique_across_days: false,
     range: { from, to, unique_visitors: new Set(inRange.map((r) => `${madridDate(r.created_at)}|${r.visitor}`)).size, pageviews: inRange.length },
     days,
   };
