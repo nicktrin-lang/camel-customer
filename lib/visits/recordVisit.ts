@@ -2,12 +2,13 @@ import { createHmac } from "crypto";
 import { createRouteHandlerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { isPagePath } from "@/lib/visits/visitorCounts";
 
-// First-party, cookieless page-view counting (SITE_VISITS_SCHEMA.sql), behind POST /api/visit.
+// First-party page-view counting (SITE_VISITS_SCHEMA.sql), behind POST /api/visit.
 // KEEP IDENTICAL in camel-portal and camel-customer (only SITE and HOSTS differ).
 //
-// Nothing is stored on the visitor's device. `visitor` is an HMAC of (Madrid date, IP,
-// user-agent), so one person's views group within a day but can't be linked across days
-// or turned back into an IP. No IP, user id or user-agent is stored.
+// Contract v2 (lib/visits/visitorCounts.ts): the browser keeps a random anonymous ID in
+// localStorage (lib/visits/visitorId.ts) and reports a view only once it is engaged
+// (VisitBeacon). We store `visitor` = "v2:" + an HMAC of that ID, so the stored value can't be
+// matched back to the device. No IP, user id or user-agent is stored.
 
 export type VisitSite = "customer" | "portal";
 
@@ -15,8 +16,6 @@ const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|fac
 const MOBILE_UA = /mobi|android|iphone|ipad|ipod/i;
 const LOCALES = new Set(["en", "es", "fr", "it", "pt", "de"]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-
-const madridDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
 
 /** "/bookings/9f1c…/edit?x=1" → "/bookings/[id]/edit". No query strings, ids or long numbers. */
 export function cleanPath(raw: unknown) {
@@ -34,6 +33,8 @@ export async function recordVisit(req: Request, site: VisitSite, hosts: string[]
 
   const body = await req.text().then((t) => { try { return JSON.parse(t); } catch { return null; } });
   if (!body || typeof body.path !== "string") return "body";
+  // v2 beacons only: an engaged view with the visitor's random ID. Older cached pages are ignored.
+  if (body.engaged !== true || typeof body.vid !== "string" || !/^[0-9a-f-]{36}$/i.test(body.vid)) return "not-v2";
   const path = cleanPath(body.path);
   // Only HTML pages count (key files, robots.txt, sitemaps and API calls never do), and a
   // 404 page says so in the body (VisitBeacon `markNotFound`).
@@ -54,9 +55,8 @@ export async function recordVisit(req: Request, site: VisitSite, hosts: string[]
     }
   } catch { /* no session */ }
 
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
   const secret = process.env.VISIT_HASH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  const visitor = createHmac("sha256", secret).update(`${madridDay()}|${ip}|${ua}`).digest("hex").slice(0, 32);
+  const visitor = `v2:${createHmac("sha256", secret).update(`vid|${body.vid.toLowerCase()}`).digest("hex").slice(0, 32)}`;
 
   let referrer: string | null = null;
   try {
