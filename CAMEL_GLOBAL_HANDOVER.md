@@ -27,6 +27,21 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 👥 Visitor counter rules v2: real, unique people only (7 Dec 2026, PR pending, both repos)
+Nick's decision via Pulse (contract v2, `~/Pulse/docs/handoff/visitor-counter.md`). Replaces the
+daily-rotating hash:
+- **One person = one random anonymous ID** in localStorage (`camel_vid`, replaced after 13 months), so a
+  person counts once over any range. Stored as `visitor = "v2:" + HMAC(ID)`. No IP stored.
+- **Engaged views only**: the beacon sends once the page was visible 2 s in total AND had a human input
+  (scroll, pointer, touch, key), or was visible 10 s. 404s, opted-out visitors, webdriver are never sent.
+  The server refuses anything without an ID and `engaged:true`, bot or headless UAs, non-page paths, and admin/test accounts.
+- **Opt-out** button on the cookie pages (`CountingOptOut.tsx`); privacy and cookie notices rewritten (portal in 6 locales).
+- Counting restarts on `VISITS_STARTED = 2026-12-08`; only `v2:` rows count; the response carries
+  `rules_version: 2`. Daily email reads through the same `isCountedRow`. Old rows are kept but never counted.
+- Not behind Cloudflare (Vercel serves directly), so no Cloudflare bot score or data-centre flag.
+- **Legal note for Nick:** storing an ID on the device for analytics is normally consent-based under
+  EU ePrivacy rules (LSSI art. 22.2 in Spain). We rely on an opt-out instead, as the contract asks.
+
 ## 👥 Visitor counter = single source of unique visitors (4 Dec 2026, PR pending, both repos)
 Pages only (the IndexNow key file 404s were bots); new signed `GET /api/pulse/v1/visitors` for Pulse.
 Details in the portal handover.
