@@ -3,6 +3,7 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { createCustomerServiceRoleSupabaseClient } from "@/lib/supabase-customer/server";
 import { sendPartnerNewRequestEmail, coerceLocale } from "@/lib/email";
 import { coerceCurrency } from "@/lib/currency";
+import { sendAdminNewRequestEmail } from "@/lib/adminRequestEmail";
 
 function getBearerToken(req: Request) {
   const auth = req.headers.get("authorization") || "";
@@ -281,6 +282,20 @@ export async function POST(req: Request) {
         console.error("New-request partner email batch failed:", e?.message);
       }
     }
+
+    // [Admin] email: the request, and whether it lands inside a live partner's catchment.
+    await sendAdminNewRequestEmail(db, {
+      id: String(requestRow.id),
+      job_number: requestRow.job_number ?? null,
+      customer_name,
+      customer_email: customerUser.email || null,
+      pickup_address, pickup_lat, pickup_lng,
+      dropoff_address,
+      pickup_at,
+      dropoff_at: dropoff_at || null,
+      passengers, suitcases, hand_luggage,
+      vehicle_category_slug, vehicle_category_name,
+    }, livePartnerIds);
 
     return NextResponse.json({
       ok: true,
