@@ -1,13 +1,17 @@
 import "./globals.css";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { isGuideMarket, marketHrefLang } from "@/lib/guides";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import ClientRootLayout from "./ClientRootLayout";
 
-const font = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// Plus Jakarta Sans, bundled (app/fonts, SIL OFL) rather than fetched from Google at build time:
+// Google Fonts started serving URLs that Next 16's Turbopack can't resolve, which broke builds.
+// Variable font, Latin subset (as before), covering the 400–800 weights in use.
+const font = localFont({
+  src: "./fonts/PlusJakartaSans-latin-variable.woff2",
+  weight: "200 800",
+  style: "normal",
   variable: "--font-sans",
   display: "swap",
 });
