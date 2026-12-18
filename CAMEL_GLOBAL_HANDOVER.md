@@ -27,6 +27,14 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 📨 Admin email for every new request + catchment check (18 Dec 2026, PR pending)
+Every new request emails `CAMEL_ADMIN_EMAILS`: sent to N partners / in area but no partner has the car /
+outside every live partner's area (nearest 3 with distance and shortfall). `lib/adminRequestEmail.ts`.
+Finding the same day: none of the 10 real requests (Sep–Dec) could reach a partner. 9 were outside every
+live area (Canaries, Mallorca, Málaga, Seville); the Ibiza one was a Luxury car IBIZATOP doesn't list. Several
+TEST partners (Test Cars, Test Partner, Madrid Cars Test, Test AUS, Denia Cars?) are live and would be
+sent real requests.
+
 ## 👥 Visitor counter rules v2: real, unique people only (7 Dec 2026, PR pending, both repos)
 Nick's decision via Pulse (contract v2, `~/Pulse/docs/handoff/visitor-counter.md`). Replaces the
 daily-rotating hash:
