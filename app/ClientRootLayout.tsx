@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import CurrencySelector from "@/app/components/CurrencySelector";
 import CookieBanner from "@/app/components/CookieBanner";
 import VisitBeacon from "@/app/components/VisitBeacon";
+import { recordArrival } from "@/lib/firstTouch";
 import Footer from "@/app/components/Footer";
 import GoogleAnalyticsPageView from "@/app/components/GoogleAnalytics";
 import ChatWidget from "@/app/components/ChatWidget";
@@ -71,6 +72,9 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
   const [customerName,       setCustomerName]       = useState("");
   const [burgerOpen,         setBurgerOpen]         = useState(false);
   const burgerRef = useRef<HTMLDivElement>(null);
+
+  // How they found us (lib/firstTouch.ts): once per full page load.
+  useEffect(() => { recordArrival(); }, []);
 
   // Close burger on outside click
   useEffect(() => {

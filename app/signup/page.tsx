@@ -8,6 +8,7 @@ import Turnstile from "@/app/components/Turnstile";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { track } from "@/lib/analytics";
+import { foundUs } from "@/lib/firstTouch";
 
 const inputCls = "w-full bg-[#f0f0f0] px-4 py-4 text-base font-medium text-black outline-none focus:bg-[#e8e8e8] transition-colors placeholder:text-black/40";
 const labelCls = "block text-xs font-black uppercase tracking-widest text-black mb-2";
@@ -88,6 +89,7 @@ function SignupForm() {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({
+          acquisition: foundUs(),
                   pickup_address: draft.pickupAddress, pickup_lat: draft.pickupLat, pickup_lng: draft.pickupLng,
                   dropoff_address: draft.dropoffAddress, dropoff_lat: draft.dropoffLat, dropoff_lng: draft.dropoffLng,
                   pickup_at: pAt, dropoff_at: dAt,

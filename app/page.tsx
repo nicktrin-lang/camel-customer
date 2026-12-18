@@ -14,6 +14,7 @@ import { createCustomerBrowserClient } from "@/lib/supabase-customer/browser";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { useLanguage, type Locale } from "@/lib/i18n/LanguageContext";
 import { track, trackOnce } from "@/lib/analytics";
+import { foundUs } from "@/lib/firstTouch";
 
 // Pickers go up to the biggest vehicle's capacity (passengers: Minibus, 16;
 // suitcases: Cargo Van, 20), so every category can be requested full.
@@ -335,6 +336,7 @@ function CustomerHome() {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
+          acquisition: foundUs(),
           pickup_address: pickupAddress, pickup_lat: pickupLat, pickup_lng: pickupLng,
           dropoff_address: dropoffAddress, dropoff_lat: dropoffLat, dropoff_lng: dropoffLng,
           pickup_at: pickupAt, dropoff_at: dropoffAt,

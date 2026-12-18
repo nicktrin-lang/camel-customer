@@ -4,6 +4,7 @@ import { createCustomerServiceRoleSupabaseClient } from "@/lib/supabase-customer
 import { sendPartnerNewRequestEmail, coerceLocale } from "@/lib/email";
 import { coerceCurrency } from "@/lib/currency";
 import { sendAdminNewRequestEmail } from "@/lib/adminRequestEmail";
+import { cleanAcquisition } from "@/lib/acquisition";
 
 function getBearerToken(req: Request) {
   const auth = req.headers.get("authorization") || "";
@@ -162,6 +163,14 @@ export async function POST(req: Request) {
 
     if (insertErr) return NextResponse.json({ error: insertErr.message }, { status: 400 });
 
+    // How they found us. A separate write, so a missing column (CUSTOMER_REQUEST_ACQUISITION_SCHEMA.sql
+    // not yet applied) or bad data can never fail the booking request itself.
+    const acquisition = cleanAcquisition(body?.acquisition);
+    if (acquisition) {
+      const { error: acqErr } = await db.from("customer_requests").update({ acquisition }).eq("id", requestRow.id);
+      if (acqErr) console.error("acquisition not saved:", acqErr.message);
+    }
+
     const { data: fleetRows, error: fleetErr } = await db
       .from("partner_fleet")
       .select(`id, user_id, category_slug, max_passengers, max_suitcases, max_hand_luggage, is_active`)
@@ -295,6 +304,7 @@ export async function POST(req: Request) {
       dropoff_at: dropoff_at || null,
       passengers, suitcases, hand_luggage,
       vehicle_category_slug, vehicle_category_name,
+      acquisition,
     }, livePartnerIds);
 
     return NextResponse.json({

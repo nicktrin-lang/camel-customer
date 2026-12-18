@@ -1,5 +1,6 @@
 import { sendEmail } from "@/lib/email";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
+import { describeAcquisition, type Acquisition } from "@/lib/acquisition";
 
 // [Admin] email for every new car hire request: who asked, for what, and whether it lands inside
 // a live partner's catchment (service_radius_km around base_lat/base_lng). Mirrors the matching
@@ -25,6 +26,7 @@ type RequestInfo = {
   hand_luggage: number;
   vehicle_category_slug: string;
   vehicle_category_name: string;
+  acquisition?: Acquisition | null;
 };
 
 type LivePartner = {
@@ -139,7 +141,8 @@ export async function buildAdminNewRequestEmail(db: Db, req: RequestInfo, matche
           <strong>Pickup:</strong> ${esc(req.pickup_address)}<br/>
           <strong>Drop-off:</strong> ${esc(req.dropoff_address)}<br/>
           <strong>When:</strong> ${esc(when(req.pickup_at))}${req.dropoff_at ? ` to ${esc(when(req.dropoff_at))}` : ""} (Madrid time)<br/>
-          <strong>Vehicle:</strong> ${esc(req.vehicle_category_name)}, ${n(req.passengers, "passenger")}, ${n(req.suitcases, "suitcase")}, ${req.hand_luggage} hand luggage
+          <strong>Vehicle:</strong> ${esc(req.vehicle_category_name)}, ${n(req.passengers, "passenger")}, ${n(req.suitcases, "suitcase")}, ${req.hand_luggage} hand luggage<br/>
+          <strong>Found us via:</strong> ${esc(describeAcquisition(req.acquisition))}
         </p>
         <p style="margin-top:20px">
           <a href="https://portal.camel-global.com/admin/requests/${esc(req.id)}" style="background:#ff7a00;color:#fff;padding:10px 20px;text-decoration:none;font-weight:700;display:inline-block;">View in Admin</a>
