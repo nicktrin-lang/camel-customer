@@ -1,5 +1,6 @@
 import { sendEmail } from "@/lib/email";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
+import { describeAcquisition, type Acquisition } from "@/lib/acquisition";
 
 // [Admin] email for every new car hire request: who asked, for what, and whether it lands inside
 // a live partner's catchment (service_radius_km around base_lat/base_lng). Mirrors the matching
@@ -8,6 +9,8 @@ import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
 // English only (internal audience). Never throws: a mail failure must not fail the request.
 
 type Db = any;
+/** Per matched partner: whether their "new request" email went out (from the request route). */
+export type Notified = Record<string, { ok: boolean; detail: string }>;
 
 type RequestInfo = {
   id: string;
@@ -25,6 +28,7 @@ type RequestInfo = {
   hand_luggage: number;
   vehicle_category_slug: string;
   vehicle_category_name: string;
+  acquisition?: Acquisition | null;
 };
 
 type LivePartner = {
@@ -89,7 +93,7 @@ async function livePartners(db: Db, req: RequestInfo): Promise<LivePartner[]> {
 }
 
 /** The catchment verdict: a one-line headline plus the detail rows. */
-function verdict(partners: LivePartner[], matchedIds: string[]) {
+function verdict(partners: LivePartner[], matchedIds: string[], notified: Notified = {}) {
   const matched = partners.filter((p) => matchedIds.includes(p.user_id));
   const inArea = partners.filter((p) => p.inArea);
   const nearest = partners[0];
@@ -99,7 +103,13 @@ function verdict(partners: LivePartner[], matchedIds: string[]) {
     return {
       headline: `In area: sent to ${matched.length} partner${matched.length === 1 ? "" : "s"}`,
       ok: true,
-      rows: matched.map(line),
+      rows: matched.map((p) => {
+        const n = notified[p.user_id];
+        const status = !n ? "" : n.ok
+          ? ` <span style="color:#1e8e3e">✓ ${esc(n.detail)}</span>`
+          : ` <span style="color:#c0392b;font-weight:700">✗ ${esc(n.detail)}</span>`;
+        return line(p) + status;
+      }),
     };
   }
   if (inArea.length) {
@@ -119,8 +129,8 @@ function verdict(partners: LivePartner[], matchedIds: string[]) {
 }
 
 /** The email's subject and HTML (no sending), so it can be previewed. */
-export async function buildAdminNewRequestEmail(db: Db, req: RequestInfo, matchedIds: string[]) {
-    const v = verdict(await livePartners(db, req), matchedIds);
+export async function buildAdminNewRequestEmail(db: Db, req: RequestInfo, matchedIds: string[], notified: Notified = {}) {
+    const v = verdict(await livePartners(db, req), matchedIds, notified);
     const when = (iso: string | null) => {
       if (!iso) return "";
       const d = new Date(iso);
@@ -139,7 +149,8 @@ export async function buildAdminNewRequestEmail(db: Db, req: RequestInfo, matche
           <strong>Pickup:</strong> ${esc(req.pickup_address)}<br/>
           <strong>Drop-off:</strong> ${esc(req.dropoff_address)}<br/>
           <strong>When:</strong> ${esc(when(req.pickup_at))}${req.dropoff_at ? ` to ${esc(when(req.dropoff_at))}` : ""} (Madrid time)<br/>
-          <strong>Vehicle:</strong> ${esc(req.vehicle_category_name)}, ${n(req.passengers, "passenger")}, ${n(req.suitcases, "suitcase")}, ${req.hand_luggage} hand luggage
+          <strong>Vehicle:</strong> ${esc(req.vehicle_category_name)}, ${n(req.passengers, "passenger")}, ${n(req.suitcases, "suitcase")}, ${req.hand_luggage} hand luggage<br/>
+          <strong>Found us via:</strong> ${esc(describeAcquisition(req.acquisition))}
         </p>
         <p style="margin-top:20px">
           <a href="https://portal.camel-global.com/admin/requests/${esc(req.id)}" style="background:#ff7a00;color:#fff;padding:10px 20px;text-decoration:none;font-weight:700;display:inline-block;">View in Admin</a>
@@ -148,11 +159,11 @@ export async function buildAdminNewRequestEmail(db: Db, req: RequestInfo, matche
     return { subject, html };
 }
 
-export async function sendAdminNewRequestEmail(db: Db, req: RequestInfo, matchedIds: string[]) {
+export async function sendAdminNewRequestEmail(db: Db, req: RequestInfo, matchedIds: string[], notified: Notified = {}) {
   try {
     const to = String(process.env.CAMEL_ADMIN_EMAILS || "").split(",").map((e) => e.trim()).filter(Boolean);
     if (!to.length) return;
-    const { subject, html } = await buildAdminNewRequestEmail(db, req, matchedIds);
+    const { subject, html } = await buildAdminNewRequestEmail(db, req, matchedIds, notified);
     await Promise.allSettled(to.map((address) => sendEmail({ to: address, subject, html })));
   } catch (e: any) {
     console.error("Admin new-request email failed:", e?.message);

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { createCustomerBrowserClient } from "@/lib/supabase-customer/browser";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
+import { foundUs } from "@/lib/firstTouch";
 
 const MapContainer = dynamic(
   async () => (await import("react-leaflet")).MapContainer,
@@ -287,6 +288,7 @@ export default function TestBookingNewPage() {
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
+          acquisition: foundUs(),
           pickup_address: pickupAddress,
           pickup_lat: pickupLat,
           pickup_lng: pickupLng,

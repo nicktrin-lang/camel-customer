@@ -3,7 +3,8 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { createCustomerServiceRoleSupabaseClient } from "@/lib/supabase-customer/server";
 import { sendPartnerNewRequestEmail, coerceLocale } from "@/lib/email";
 import { coerceCurrency } from "@/lib/currency";
-import { sendAdminNewRequestEmail } from "@/lib/adminRequestEmail";
+import { sendAdminNewRequestEmail, type Notified } from "@/lib/adminRequestEmail";
+import { cleanAcquisition } from "@/lib/acquisition";
 
 function getBearerToken(req: Request) {
   const auth = req.headers.get("authorization") || "";
@@ -162,6 +163,14 @@ export async function POST(req: Request) {
 
     if (insertErr) return NextResponse.json({ error: insertErr.message }, { status: 400 });
 
+    // How they found us. A separate write, so a missing column (CUSTOMER_REQUEST_ACQUISITION_SCHEMA.sql
+    // not yet applied) or bad data can never fail the booking request itself.
+    const acquisition = cleanAcquisition(body?.acquisition);
+    if (acquisition) {
+      const { error: acqErr } = await db.from("customer_requests").update({ acquisition }).eq("id", requestRow.id);
+      if (acqErr) console.error("acquisition not saved:", acqErr.message);
+    }
+
     const { data: fleetRows, error: fleetErr } = await db
       .from("partner_fleet")
       .select(`id, user_id, category_slug, max_passengers, max_suitcases, max_hand_luggage, is_active`)
@@ -260,27 +269,39 @@ export async function POST(req: Request) {
 
     // ── Email live matched partners (non-blocking) ────────────────────────
     // A mail failure must never fail request creation, so each send is
-    // independent and errors are swallowed/logged via allSettled.
+    // independent and errors are caught per partner. Every outcome is recorded on the match row
+    // (PARTNER_NOTIFY_LOG_SCHEMA.sql) and listed in the [Admin] email, so a missed email shows.
+    const notified: Notified = {};
     if (livePartnerIds.length > 0) {
-      try {
-        await Promise.allSettled(
-          livePartnerIds.map(async (partner_user_id) => {
-            const toEmail = String(liveAppMap.get(partner_user_id)?.email || "").trim();
-            if (!toEmail) return;
+      await Promise.all(livePartnerIds.map(async (partner_user_id) => {
+        const toEmail = String(liveAppMap.get(partner_user_id)?.email || "").trim();
+        let result: { ok: boolean; detail: string; emailId?: string | null };
+        if (!toEmail) {
+          result = { ok: false, detail: "no email address on the partner's application" };
+        } else {
+          try {
             const profile = partnerProfileMap.get(partner_user_id);
-            const locale  = coerceLocale(profile?.communication_locale);
-            await sendPartnerNewRequestEmail(toEmail, {
+            const sent: any = await sendPartnerNewRequestEmail(toEmail, {
               jobNumber:       requestRow.job_number ?? null,
               vehicleCategory: vehicle_category_name || null,
               pickupArea:      pickup_address || null,
               expiresAt:       requestRow.expires_at ?? expires_at ?? null,
-              locale,
+              locale:          coerceLocale(profile?.communication_locale),
             });
-          })
-        );
-      } catch (e: any) {
-        console.error("New-request partner email batch failed:", e?.message);
-      }
+            result = { ok: true, detail: `emailed ${toEmail}`, emailId: sent?.id ?? null };
+          } catch (e: any) {
+            result = { ok: false, detail: `email to ${toEmail} failed: ${String(e?.message || e).slice(0, 200)}` };
+            console.error("New-request partner email failed:", partner_user_id, result.detail);
+          }
+        }
+        notified[partner_user_id] = { ok: result.ok, detail: result.detail };
+        const { error: logErr } = await db.from("request_partner_matches")
+          .update(result.ok
+            ? { notified_at: new Date().toISOString(), notify_email_id: result.emailId ?? null, notify_error: null }
+            : { notify_error: result.detail })
+          .eq("request_id", requestRow.id).eq("partner_user_id", partner_user_id);
+        if (logErr) console.error("partner notify log not saved:", logErr.message);
+      }));
     }
 
     // [Admin] email: the request, and whether it lands inside a live partner's catchment.
@@ -295,7 +316,8 @@ export async function POST(req: Request) {
       dropoff_at: dropoff_at || null,
       passengers, suitcases, hand_luggage,
       vehicle_category_slug, vehicle_category_name,
-    }, livePartnerIds);
+      acquisition,
+    }, livePartnerIds, notified);
 
     return NextResponse.json({
       ok: true,

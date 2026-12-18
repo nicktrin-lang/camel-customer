@@ -13,6 +13,7 @@ import { createCustomerBrowserClient } from "@/lib/supabase-customer/browser";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
 import { coerceCurrency } from "@/lib/currency";
 import { track } from "@/lib/analytics";
+import { foundUs } from "@/lib/firstTouch";
 
 function calculateDurationMinutes(a: string, b: string): number | null {
   if (!a || !b) return null;
@@ -73,6 +74,7 @@ export default function BookPage() {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
+          acquisition: foundUs(),
             pickup_address: pickupAddress, pickup_lat: pickupLat, pickup_lng: pickupLng,
             dropoff_address: dropoffAddress, dropoff_lat: dropoffLat, dropoff_lng: dropoffLng,
             pickup_at: pickupAt, dropoff_at: dropoffAt,
