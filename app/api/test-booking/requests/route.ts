@@ -5,6 +5,7 @@ import { sendPartnerNewRequestEmail, coerceLocale } from "@/lib/email";
 import { coerceCurrency } from "@/lib/currency";
 import { sendAdminNewRequestEmail, type Notified } from "@/lib/adminRequestEmail";
 import { cleanAcquisition } from "@/lib/acquisition";
+import { sendMissedBookingEmails } from "@/lib/missedBookingEmail";
 
 function getBearerToken(req: Request) {
   const auth = req.headers.get("authorization") || "";
@@ -318,6 +319,15 @@ export async function POST(req: Request) {
       vehicle_category_slug, vehicle_category_name,
       acquisition,
     }, livePartnerIds, notified);
+
+    // Approved partners in range who aren't live: tell them what they missed and what's left to do.
+    await sendMissedBookingEmails(db, {
+      id: String(requestRow.id),
+      customer_email: customerUser.email || null,
+      pickup_address, pickup_lat, pickup_lng, pickup_at,
+      passengers, suitcases, hand_luggage,
+      vehicle_category_slug, vehicle_category_name,
+    });
 
     return NextResponse.json({
       ok: true,
