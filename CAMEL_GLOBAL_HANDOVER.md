@@ -27,6 +27,14 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 📭 "You missed a booking request" email (30 Dec 2026, PR pending)
+Approved partners who aren't live, with the pickup inside their radius, are emailed what they missed and what
+is left to complete. `lib/missedBookingEmail.ts`; run `MISSED_BOOKING_EMAILS_SCHEMA.sql` first (no table = no email).
+Production only, never for nicktrin+ customers, max one per partner per 24 h. Partners whose listed cars don't fit are skipped.
+- Request #1000185 was saved as Grenada (Caribbean), almost certainly meant Granada, Spain. Nick chose to leave the
+  location search and the admin email as they are.
+- AUTOS GUAYRE's address is Costa Teguise (Lanzarote) but its map pin is on Gran Canaria: needs correcting by Nick/partner.
+
 ## 📨 Admin email for every new request + catchment check (18 Dec 2026, PR pending)
 Every new request emails `CAMEL_ADMIN_EMAILS`: sent to N partners / in area but no partner has the car /
 outside every live partner's area (nearest 3 with distance and shortfall). `lib/adminRequestEmail.ts`.

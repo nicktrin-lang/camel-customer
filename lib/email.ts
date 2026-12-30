@@ -113,7 +113,7 @@ function brandEmail(
 // money amounts and the 48hr rule outcome are values, not translated copy.
 // ---------------------------------------------------------------------------
 
-function wrapBrand(heading: string, body: string, locale: Locale): string {
+export function wrapBrand(heading: string, body: string, locale: Locale): string {
   const sig = SIG[locale] ?? SIG.en;
   return `
     <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; color:#222; line-height:1.6; max-width:600px;">
